@@ -1,4 +1,14 @@
 pub mod aggregate;
 pub mod alpaca;
+pub mod alpaca_sim;
+pub mod alpaca_stream;
+pub mod alpaca_wire;
+pub mod clock;
 pub mod logging;
+pub mod md_client;
+pub mod md_gateway;
+pub mod md_services;
+pub mod msg;
+pub mod session;
+pub mod signals;
 pub mod storage;

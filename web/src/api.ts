@@ -35,7 +35,7 @@ export type BarQuery = DateRange & {
   session: Session
 }
 
-async function getJson<T>(path: string, params: Record<string, string> = {}): Promise<T> {
+export async function getJson<T>(path: string, params: Record<string, string> = {}): Promise<T> {
   const response = await fetch(`${path}?${new URLSearchParams(params)}`)
   if (!response.ok) {
     throw new Error(`${response.status}: ${await response.text()}`)

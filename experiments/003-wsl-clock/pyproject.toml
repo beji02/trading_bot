@@ -1,0 +1,6 @@
+[project]
+name = "wsl-clock"
+version = "0.1.0"
+description = "Measures how far the WSL2 system clock and the raw counter are from NTP time"
+requires-python = "==3.12.*"
+dependencies = []

@@ -7,16 +7,20 @@ edition = "2024"
 anyhow = "1.0.105"
 arrow-array = "60.2.0"
 arrow-schema = "60.2.0"
-axum = "0.8.9"
+axum = { version = "0.8.9", features = ["ws"] }
 chrono = { version = "0.4.45", features = ["serde"] }
 chrono-tz = "0.10.4"
 clap = { version = "4.6.10", features = ["derive"] }
 dotenvy = "0.15.7"
+futures-util = "0.3"
+iceoryx2 = "0.10.1"
 parquet = { version = "60.2.0", default-features = false, features = ["arrow", "zstd"] }
 reqwest = { version = "0.13.5", features = ["gzip", "query"] }
+rustix = { version = "1.1.6", features = ["time"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
-tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "time"] }
+tokio = { version = "1.54.1", features = ["io-std", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-tungstenite = { version = "0.30.0", features = ["rustls-tls-webpki-roots"] }
 tower-http = { version = "0.7.1", features = ["fs"] }
 tracing = "0.1.44"
 tracing-appender = "0.2.5"

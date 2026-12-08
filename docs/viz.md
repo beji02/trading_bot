@@ -1,6 +1,6 @@
 # Bars viewer (web charts)
 
-This doc is for a developer who knows C++ and Python and is new to Rust. It explains how to run the chart viewer, what the page and the HTTP API offer, and how the code works.
+This doc is for a developer who knows C++ and Python and is new to Rust. It explains how to run the chart viewer, what the page and the HTTP API offer, and how the code works. It covers the **History** tab (downloaded bars). The **Live** tab (live market data from the gateway) is in [viz-live.md](viz-live.md).
 
 ## 1. Overview
 
@@ -35,14 +35,15 @@ The page has three charts:
 
 | File | Role |
 |---|---|
-| `src/bin/viz.rs` | The server: command-line options, routes, API handlers, error responses. |
+| `src/bin/viz/main.rs` | The server: command-line options, routes, API handlers, error responses. (`src/bin/viz/live.rs` is the Live tab's part.) |
 | `src/aggregate.rs` | Bar sizes (`Timeframe`), merging 1-minute bars into bigger ones, and the regular-hours check. |
 | `src/storage.rs` | Also used by the downloader. Added for viz: `normalize_symbol`, `list_catalog`, `read_bars_range`. |
 | `web/package.json` | Frontend dependencies (React, Lightweight Charts) and scripts (`dev`, `build`, `lint`). `package-lock.json` pins exact versions. |
 | `web/vite.config.ts` | Vite setup: the React plugin, plus a dev-server proxy that forwards `/api` to the Rust server. |
 | `web/src/api.ts` | Types for the API's JSON (`ChartBar`, `DayQuality`, `Catalog`), and typed `fetch` helpers. |
 | `web/src/chartData.ts` | Colors and chart options, plus pure functions that turn API rows into chart points. |
-| `web/src/App.tsx` | The page: holds the state (catalog, selection, loaded data, status), loads data, lays out the sections. |
+| `web/src/App.tsx` | The History / Live tabs; the tab is kept in the URL (`#history`, `#live`). |
+| `web/src/HistoryView.tsx` | The History tab: holds the state (catalog, selection, loaded data, status), loads data, lays out the sections. |
 | `web/src/components/Controls.tsx` | The form: symbol, feed, dates, bar size, session, Load button. |
 | `web/src/components/PriceChart.tsx`, `CompareChart.tsx`, `QualityChart.tsx` | One component per chart. Each wraps one Lightweight Charts chart. |
 | `web/src/main.tsx`, `index.css`, `web/index.html`, `web/public/favicon.svg` | Entry point, styles, HTML shell, icon. |
@@ -174,7 +175,7 @@ classDiagram
     direction LR
 
     class viz {
-        <<binary: src/bin/viz.rs>>
+        <<binary: src/bin/viz/main.rs>>
         +main() ExitCode
         -serve(args) Result
         -catalog(State) Json~Catalog~
@@ -243,7 +244,7 @@ classDiagram
 ```mermaid
 sequenceDiagram
     autonumber
-    participant B as Browser (App.tsx)
+    participant B as Browser (HistoryView.tsx)
     participant R as axum Router
     participant H as bars handler
     participant P as blocking thread pool
@@ -267,7 +268,7 @@ sequenceDiagram
     B->>B: setLoaded(...) → React re-renders → each chart's useEffect calls setData
 ```
 
-### `src/bin/viz.rs`: the server
+### `src/bin/viz/main.rs`: the server
 
 **axum basics.** A `Router` maps paths to *handlers*, which are plain `async fn`s:
 
@@ -333,7 +334,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    App["App.tsx<br/>state: catalog, selection, loaded, status"]
+    App["HistoryView.tsx<br/>state: catalog, selection, loaded, status"]
     Controls["Controls.tsx<br/>form inputs"]
     Price["PriceChart.tsx<br/>candles + volume"]
     Compare["CompareChart.tsx<br/>IEX vs SIP + gap"]
@@ -350,7 +351,7 @@ flowchart TD
     Price & Compare & Quality -->|"convert rows to points"| Data
 ```
 
-**`App.tsx`:**
+**`HistoryView.tsx`** (was `App.tsx` before the Live tab existed):
 - On first render, a `useEffect` fetches the catalog, picks the first symbol and its last 5 days, and loads them.
 - `load(selection)` fetches IEX bars, SIP bars and quality **in parallel** with `Promise.all`, then stores them with `setLoaded(...)`. React then re-renders, and the charts receive new props.
 - `latestRequest` is a counter in a `useRef`. If you press Load twice quickly, the older response is ignored when it arrives late.
@@ -384,7 +385,7 @@ In development React runs every effect twice on purpose (`StrictMode`), to catch
 - a candle point can carry its own `color` and `wickColor`, which is how `extended` bars get faded colors
 - `gapData` joins IEX and SIP on `time` through a `Map`, like an `std::unordered_map`, and keeps only the minutes both feeds have
 
-**`api.ts`** declares TypeScript types that mirror the Rust structs, for example `ChartBar` ↔ `ChartBar` in `viz.rs`. The compiler then checks every use of the API data. The types are written by hand, so a change on the Rust side must be copied here.
+**`api.ts`** declares TypeScript types that mirror the Rust structs, for example `ChartBar` ↔ `ChartBar` in `viz/main.rs`. The compiler then checks every use of the API data. The types are written by hand, so a change on the Rust side must be copied here.
 
 ## 5. New concepts in this code
 
@@ -408,7 +409,7 @@ In development React runs every effect twice on purpose (`StrictMode`), to catch
 | Component: a function returning JSX (HTML-like markup) | a function that builds a view from its inputs | `PriceChart({ bars })` returns a `<div>`. |
 | Props | `const` parameters | `bars`, `iex`, `sip`, `rows`, `selection`. A child never changes its props. |
 | `useState` | a member variable whose setter also schedules a redraw | `selection`, `loaded`, `status` in `App`. |
-| Re-render | calling the view function again | React calls `App()` again after each state change and updates only what changed on the page. |
+| Re-render | calling the view function again | React calls `HistoryView()` again after each state change and updates only what changed on the page. |
 | `useEffect(fn, deps)` | code to run after drawing, with an optional cleanup like a destructor | Creating the chart (`[]`) and loading data into it (`[bars]`). |
 | `useRef` | a pointer member that survives re-renders and doesn't trigger them | `containerRef` (the `<div>`), `handlesRef` (chart objects), `latestRequest`. |
 | `type X = { ... }` | a `struct` declaration, checked at compile time only | `ChartBar`, `Selection`, `BarQuery`. |
@@ -420,6 +421,6 @@ In development React runs every effect twice on purpose (`StrictMode`), to catch
 - **No trading calendar.** On half days, such as the day after Thanksgiving with a 13:00 close, bars from 13:00 to 16:00 count as regular hours. The quality chart then shows more than 210 SIP bars, and those candles aren't faded.
 - **Lines bridge gaps.** The IEX and SIP lines draw straight segments across periods with no bars, such as overnight or when IEX has no trades.
 - **Rebuild after frontend changes.** `viz` serves `web/dist`, which only changes when you run `npm run build`. Use `npm run dev` while editing.
-- **API types are written twice.** The JSON shapes live in Rust (`viz.rs`) and in TypeScript (`api.ts`), kept in sync by hand.
+- **API types are written twice.** The JSON shapes live in Rust (`viz/main.rs`, `viz/live.rs`) and in TypeScript (`api.ts`, `live/liveTypes.ts`), kept in sync by hand.
 - **Large requests.** A year of 1-minute bars is about 200k points per feed. The 366-day cap keeps requests reasonable, but use 15-minute or larger bars for long ranges.
-- **No live updates yet.** In the next roadmap step (live data), the server will push new bars to the page over a WebSocket.
+- **History doesn't update live.** Live data is on the separate Live tab ([viz-live.md](viz-live.md)); the History tab shows only downloaded files.

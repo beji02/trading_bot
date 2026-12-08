@@ -1,0 +1,12 @@
+date: 2026-12-08
+kernel: Linux 6.6.87.1-microsoft-standard-WSL2
+cpu: Intel(R) Core(TM) Ultra 5 228V (8 logical cores)
+ram: 15 GB
+rustc: rustc 1.100.0 (0ef1bc386 2026-11-09)
+libzmq: 4.3.4 (built from source by the zmq crate)
+nats-server: nats-server: v2.15.3
+redis-server: Redis server v=7.0.15 sha=00000000:0 malloc=jemalloc-5.3.0 bits=64 build=9d5b9ad0902a17d6
+mqueue: msg_max=10 msgsize_max=8192
+udp: rmem_default=212992 rmem_max=212992
+repeat: 1
+args: 

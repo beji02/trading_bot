@@ -1,3 +1,5 @@
+mod live;
+
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -18,6 +20,7 @@ use tracing::{error, info, warn};
 use trading_bot::aggregate::{Timeframe, aggregate, is_regular_hours, new_york_time};
 use trading_bot::alpaca::{Bar, Feed};
 use trading_bot::logging;
+use trading_bot::md_services::{DEFAULT_PREFIX, quiet_iceoryx_logs};
 use trading_bot::storage::{Catalog, bars_path, list_catalog, normalize_symbol, read_bars, read_bars_range};
 
 const MAX_RANGE_DAYS: i64 = 366;
@@ -40,6 +43,10 @@ struct Args {
     /// Log directory; one file per day: viz.YYYY-MM-DD.log
     #[arg(long, default_value = "logs")]
     log_dir: PathBuf,
+
+    /// iceoryx2 service name prefix of the md gateway (for the Live tab)
+    #[arg(long, default_value = DEFAULT_PREFIX, hide = true)]
+    md_prefix: String,
 }
 
 struct AppState {
@@ -57,6 +64,7 @@ async fn main() -> ExitCode {
         }
     };
 
+    quiet_iceoryx_logs();
     info!(?args, "viz starting");
     match serve(args).await {
         Ok(()) => ExitCode::SUCCESS,
@@ -75,12 +83,16 @@ async fn serve(args: Args) -> Result<()> {
         );
     }
     let state = Arc::new(AppState { data: args.data });
-    let app = Router::new()
+    let mut app = Router::new()
         .route("/api/catalog", get(catalog))
         .route("/api/bars", get(bars))
         .route("/api/quality", get(quality))
-        .fallback_service(ServeDir::new(&args.web))
         .with_state(state);
+    match live::start(&args.md_prefix) {
+        Ok(live) => app = app.merge(live::routes().with_state(live)),
+        Err(err) => warn!("the Live tab is off: {err:#}"),
+    }
+    let app = app.fallback_service(ServeDir::new(&args.web));
 
     let addr = SocketAddr::from(([127, 0, 0, 1], args.port));
     let listener = tokio::net::TcpListener::bind(addr)

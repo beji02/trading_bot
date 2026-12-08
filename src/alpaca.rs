@@ -4,7 +4,7 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
-use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
+use chrono::{DateTime, NaiveDate, NaiveTime, SecondsFormat, TimeDelta, Utc};
 use reqwest::StatusCode;
 use reqwest::header::HeaderMap;
 use serde::de::DeserializeOwned;
@@ -77,6 +77,47 @@ pub struct Bar {
     pub vwap: f64,
 }
 
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Clock {
+    pub timestamp: DateTime<Utc>,
+    pub is_open: bool,
+    pub next_open: DateTime<Utc>,
+    pub next_close: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct CalendarDay {
+    pub date: NaiveDate,
+    #[serde(with = "hh_colon_mm")]
+    pub open: NaiveTime,
+    #[serde(with = "hh_colon_mm")]
+    pub close: NaiveTime,
+    #[serde(with = "hhmm")]
+    pub session_open: NaiveTime,
+    #[serde(with = "hhmm")]
+    pub session_close: NaiveTime,
+}
+
+mod hh_colon_mm {
+    use chrono::NaiveTime;
+    use serde::{Deserialize, Deserializer};
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<NaiveTime, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        NaiveTime::parse_from_str(&text, "%H:%M").map_err(serde::de::Error::custom)
+    }
+}
+
+mod hhmm {
+    use chrono::NaiveTime;
+    use serde::{Deserialize, Deserializer};
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<NaiveTime, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        NaiveTime::parse_from_str(&text, "%H%M").map_err(serde::de::Error::custom)
+    }
+}
+
 #[derive(Debug, Deserialize)]
 struct BarsPage {
     bars: Option<HashMap<String, Vec<Bar>>>,
@@ -105,14 +146,20 @@ impl Client {
     }
 
     pub fn from_env() -> Result<Self> {
-        let var = |name: &str| {
-            std::env::var(name).with_context(|| format!("environment variable {name} is not set"))
-        };
-        Self::new(
-            &var("APCA_DATA_URL")?,
-            &var("APCA_API_KEY_ID")?,
-            &var("APCA_API_SECRET_KEY")?,
-        )
+        Self::new(&env_var("APCA_DATA_URL")?, &env_var("APCA_API_KEY_ID")?, &env_var("APCA_API_SECRET_KEY")?)
+    }
+
+    pub fn trading_from_env() -> Result<Self> {
+        Self::new(&env_var("APCA_API_BASE_URL")?, &env_var("APCA_API_KEY_ID")?, &env_var("APCA_API_SECRET_KEY")?)
+    }
+
+    pub async fn get_clock(&self) -> Result<Clock> {
+        self.get_json("/v2/clock", &[]).await
+    }
+
+    pub async fn get_calendar(&self, start: NaiveDate, end: NaiveDate) -> Result<Vec<CalendarDay>> {
+        let query = [("start", start.to_string()), ("end", end.to_string())];
+        self.get_json("/v2/calendar", &query).await
     }
 
     pub async fn get_bars(
@@ -122,6 +169,15 @@ impl Client {
         start: DateTime<Utc>,
         end: DateTime<Utc>,
     ) -> Result<Vec<Bar>> {
+        self.bars(feed, symbol, start, Some(end)).await
+    }
+
+    /// Bars from `start` up to the latest Alpaca has (for SIP on the free plan: up to 15 minutes ago).
+    pub async fn get_bars_since(&self, feed: Feed, symbol: &str, start: DateTime<Utc>) -> Result<Vec<Bar>> {
+        self.bars(feed, symbol, start, None).await
+    }
+
+    async fn bars(&self, feed: Feed, symbol: &str, start: DateTime<Utc>, end: Option<DateTime<Utc>>) -> Result<Vec<Bar>> {
         let mut bars = Vec::new();
         let mut page_token: Option<String> = None;
         loop {
@@ -129,11 +185,13 @@ impl Client {
                 ("symbols", symbol.to_string()),
                 ("timeframe", "1Min".to_string()),
                 ("start", start.to_rfc3339_opts(SecondsFormat::Secs, true)),
-                ("end", end.to_rfc3339_opts(SecondsFormat::Secs, true)),
                 ("feed", feed.as_str().to_string()),
                 ("adjustment", "raw".to_string()),
                 ("limit", PAGE_LIMIT.to_string()),
             ];
+            if let Some(end) = end {
+                query.push(("end", end.to_rfc3339_opts(SecondsFormat::Secs, true)));
+            }
             if let Some(token) = &page_token {
                 query.push(("page_token", token.clone()));
             }
@@ -192,6 +250,10 @@ impl Client {
     }
 }
 
+pub fn env_var(name: &str) -> Result<String> {
+    std::env::var(name).with_context(|| format!("environment variable {name} is not set"))
+}
+
 fn rate_limit_wait(headers: &HeaderMap) -> Duration {
     let reset = headers
         .get("x-ratelimit-reset")
@@ -227,6 +289,26 @@ mod tests {
         let page: BarsPage = serde_json::from_str(r#"{"bars":{},"next_page_token":null}"#).unwrap();
         assert!(page.bars.unwrap().is_empty());
         assert!(page.next_page_token.is_none());
+    }
+
+    #[test]
+    fn parses_clock() {
+        let json = r#"{"is_open":true,"next_close":"2026-12-08T16:00:00-05:00","next_open":"2026-12-09T09:30:00-05:00","timestamp":"2026-12-08T10:53:52.651622581-05:00"}"#;
+        let clock: Clock = serde_json::from_str(json).unwrap();
+        assert!(clock.is_open);
+        assert_eq!(clock.next_close, "2026-12-08T21:00:00Z".parse::<DateTime<Utc>>().unwrap());
+        assert_eq!(clock.timestamp, "2026-12-08T15:53:52.651622581Z".parse::<DateTime<Utc>>().unwrap());
+    }
+
+    #[test]
+    fn parses_calendar_including_half_day() {
+        let json = r#"[{"close":"16:00","date":"2026-11-25","open":"09:30","session_close":"2000","session_open":"0400","settlement_date":"2026-11-27"},{"close":"13:00","date":"2026-11-27","open":"09:30","session_close":"1700","session_open":"0400","settlement_date":"2026-11-30"}]"#;
+        let days: Vec<CalendarDay> = serde_json::from_str(json).unwrap();
+        assert_eq!(days.len(), 2);
+        assert_eq!(days[0].open, NaiveTime::from_hms_opt(9, 30, 0).unwrap());
+        assert_eq!(days[0].session_close, NaiveTime::from_hms_opt(20, 0, 0).unwrap());
+        assert_eq!(days[1].close, NaiveTime::from_hms_opt(13, 0, 0).unwrap());
+        assert_eq!(days[1].session_close, NaiveTime::from_hms_opt(17, 0, 0).unwrap());
     }
 
     #[test]

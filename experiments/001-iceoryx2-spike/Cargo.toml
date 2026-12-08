@@ -1,0 +1,11 @@
+[package]
+name = "ipc_spike"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Standalone experiment: not part of the main crate's build.
+[workspace]
+
+[dependencies]
+iceoryx2 = "=0.10.1"

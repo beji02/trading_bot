@@ -427,6 +427,6 @@ These are the concepts used in this code:
 
 - **No resume.** Every run downloads the whole range again. That's fine for months of bars; it will need to skip existing days once ranges get large. Doing that properly needs the trading calendar, to know which days *should* exist.
 - **Stops at the first error.** For example, an invalid symbol in the list ends the run, and the symbols after it are not downloaded.
-- **1-minute bars only.** Trades, quotes, daily bars and corporate actions will reuse the same client and storage pattern.
+- **1-minute bars only.** Trades, top of book (Alpaca's `quotes` endpoint), daily bars and corporate actions will reuse the same client and storage pattern.
 - **Raw prices.** A stock split inside the range shows up as a fake price jump until corporate actions are added.
 - **A missing file is ambiguous.** It can mean a holiday or missing data. The trading calendar will tell these apart.

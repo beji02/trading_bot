@@ -76,3 +76,193 @@ h2 {
 .chart.short {
   height: 240px;
 }
+
+nav.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 16px 0;
+  background: #fff;
+}
+
+nav.tabs a {
+  padding: 6px 14px;
+  border: 1px solid #ddd;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  color: #555;
+  text-decoration: none;
+  font-size: 14px;
+}
+
+nav.tabs a.active {
+  background: #fff;
+  color: #222;
+  font-weight: 600;
+  border-color: #bbb;
+}
+
+.banner {
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.banner.green {
+  background: #e3f4ea;
+  color: #1b5e20;
+}
+
+.banner.amber {
+  background: #fff4dc;
+  color: #8a5a00;
+}
+
+.banner.red {
+  background: #fde7e7;
+  color: #b71c1c;
+}
+
+.banner.grey {
+  background: #eee;
+  color: #555;
+}
+
+table.watchlist {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+table.watchlist th {
+  text-align: left;
+  font-weight: 600;
+  color: #555;
+  border-bottom: 1px solid #ddd;
+  padding: 4px 8px;
+}
+
+table.watchlist td {
+  padding: 4px 8px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+table.watchlist tbody tr {
+  cursor: pointer;
+}
+
+table.watchlist tbody tr:hover {
+  background: #f7f9fc;
+}
+
+table.watchlist tbody tr.selected {
+  background: #e8f0fe;
+}
+
+table.watchlist .num {
+  text-align: right;
+}
+
+table.watchlist .symbol {
+  font-weight: 600;
+}
+
+table.watchlist .center {
+  text-align: center;
+}
+
+.book {
+  display: inline-flex;
+  vertical-align: middle;
+  align-items: center;
+  font-size: 13px;
+}
+
+.book-box {
+  position: relative;
+  width: 30px;
+  border: 1px solid #ccc;
+  background: #fff;
+}
+
+.book-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+}
+
+.book-labels {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-left: 6px;
+}
+
+.book-labels .sizer {
+  visibility: hidden;
+}
+
+.book-labels .ask,
+.book-labels .bid {
+  position: absolute;
+  left: 6px;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+
+.book-labels .ask {
+  color: #b71c1c;
+}
+
+.book-labels .bid {
+  color: #1b5e20;
+}
+
+.size-bars {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(32px, auto));
+  column-gap: 4px;
+  justify-items: center;
+  font-size: 11px;
+  line-height: 1.2;
+  color: #555;
+}
+
+.size-bars .track {
+  display: flex;
+  align-items: flex-end;
+  width: 14px;
+  height: 22px;
+  background: #f0f0f0;
+}
+
+.size-bars .bar {
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+}
+
+.good {
+  color: #1b5e20;
+}
+
+.bad {
+  color: #b71c1c;
+}
+
+.muted {
+  color: #777;
+}
+
+button.remove {
+  border: none;
+  background: none;
+  color: #999;
+  cursor: pointer;
+}
+
+button.remove:hover {
+  color: #c62828;
+}
